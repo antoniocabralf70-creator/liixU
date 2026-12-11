@@ -11,8 +11,11 @@ jobs:
 
     steps:
       - name: Baixar código-fonte do Cemu com submódulos
-        run: |
-          git clone --recursive https://github.com cemu-src
+        uses: actions/checkout@v4
+        with:
+          repository: cemu-project/Cemu
+          submodules: recursive
+          path: cemu-src
 
       - name: Instalar dependências de compilação e AppImage
         run: |
@@ -185,17 +188,13 @@ jobs:
           Categories=Game;Emulator;
           EOF
 
-      - name: Empacotar em AppImage com linuxdeploy
+      - name: Empacotar em AppImage com appimagetool
         run: |
-          wget -q https://github.com
-          chmod +x linuxdeploy-x86_64.AppImage
-          export ARCH=x86_64
-          export OUTPUT=liixU-x86_64.AppImage
-          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
-            --executable AppDir/usr/bin/liixu-core \
-            --desktop-file AppDir/liixU.desktop \
-            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/liixU.png \
-            --output appimage
+          ln -s usr/bin/liixU AppDir/AppRun
+          cp AppDir/usr/share/icons/hicolor/256x256/apps/liixU.png AppDir/liixU.png
+          curl -L -o appimagetool "https://github.com"
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir liixU-x86_64.AppImage
 
       - name: Salvar AppImage como Artifact
         uses: actions/upload-artifact@v4
