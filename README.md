@@ -1,0 +1,2 @@
+# liixU
+wiiU no linux
