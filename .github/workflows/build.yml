@@ -40,10 +40,8 @@ jobs:
           cp -r cemu-src/bin/* AppDir/usr/bin/
           mv AppDir/usr/bin/Cemu_release AppDir/usr/bin/liixu-core
 
-          # Criar ícone padrão do liixU
           python3 -c 'from PIL import Image, ImageDraw; img = Image.new("RGBA", (256, 256), (14, 20, 27, 255)); d = ImageDraw.Draw(img); d.rounded_rectangle([20, 20, 236, 236], radius=40, fill=(102, 192, 244, 255)); img.save("AppDir/usr/share/icons/hicolor/256x256/apps/liixU.png")'
 
-          # Criar Interface Estilo Big Picture em Janela
           cat << 'EOF' > AppDir/usr/bin/liixU.py
           #!/usr/bin/env python3
           import os, subprocess, glob, tkinter as tk
