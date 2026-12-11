@@ -1,4 +1,4 @@
-name: Build liixU Linux
+name: Build liixU AppImage Linux
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-linux:
+  build-appimage:
     runs-on: ubuntu-24.04
 
     steps:
@@ -14,13 +14,14 @@ jobs:
         run: |
           git clone --recursive https://github.com cemu-src
 
-      - name: Instalar dependências de compilação
+      - name: Instalar dependências de compilação e AppImage
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build clang nasm git \
             libgtk-3-dev libsecret-1-dev libgcrypt20-dev libsystemd-dev \
             freeglut3-dev libbluetooth-dev wayland-protocols \
-            libvulkan-dev libsdl2-dev libpulse-dev zip
+            libvulkan-dev libsdl2-dev libpulse-dev python3-tk python3-pil \
+            wget file libfuse2
 
       - name: Configurar CMake
         run: |
@@ -30,17 +31,176 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++ \
             -G Ninja
 
-      - name: Compilar liixU
+      - name: Compilar núcleo do liixU
         run: cmake --build build -j$(nproc)
 
-      - name: Empacotar binário como liixU
+      - name: Montar estrutura AppDir com Interface Big Picture
         run: |
-          mkdir -p release_liixU
-          cp -r cemu-src/bin/* release_liixU/
-          mv release_liixU/Cemu_release release_liixU/liixU
+          mkdir -p AppDir/usr/bin AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -r cemu-src/bin/* AppDir/usr/bin/
+          mv AppDir/usr/bin/Cemu_release AppDir/usr/bin/liixu-core
 
-      - name: Salvar executável como Artifact
+          # Criar ícone padrão do liixU
+          python3 -c 'from PIL import Image, ImageDraw; img = Image.new("RGBA", (256, 256), (14, 20, 27, 255)); d = ImageDraw.Draw(img); d.rounded_rectangle([20, 20, 236, 236], radius=40, fill=(102, 192, 244, 255)); img.save("AppDir/usr/share/icons/hicolor/256x256/apps/liixU.png")'
+
+          # Criar Interface Estilo Big Picture em Janela
+          cat << 'EOF' > AppDir/usr/bin/liixU.py
+          #!/usr/bin/env python3
+          import os, subprocess, glob, tkinter as tk
+          from tkinter import filedialog
+          from PIL import Image, ImageTk
+
+          BIN_DIR = os.path.dirname(os.path.abspath(__file__))
+          CORE_BIN = os.path.join(BIN_DIR, "liixu-core")
+          USER_DIR = os.path.expanduser("~/liixU")
+          os.makedirs(os.path.join(USER_DIR, "games"), exist_ok=True)
+          GAMES_DIR = os.path.join(USER_DIR, "games")
+
+          class LiixUBigPicture:
+              def __init__(self, root):
+                  self.root = root
+                  self.root.title("liixU - Wii U Interface")
+                  self.root.geometry("960x540")
+                  self.root.configure(bg="#0e141b")
+                  self.games = []
+                  self.selected = 0
+                  self.cards = []
+
+                  self.build_ui()
+                  self.scan_games()
+                  self.bind_keys()
+
+              def build_ui(self):
+                  top = tk.Frame(self.root, bg="#171d25", height=55)
+                  top.pack(fill="x", side="top")
+                  tk.Label(top, text="liixU", fg="#66c0f4", bg="#171d25", font=("Sans", 18, "bold")).pack(side="left", padx=20, pady=10)
+                  
+                  btn_style = {"bg": "#2a475e", "fg": "white", "bd": 0, "padx": 12, "pady": 6, "font": ("Sans", 10, "bold")}
+                  tk.Button(top, text="Pasta de Jogos", command=self.pick_folder, **btn_style).pack(side="right", padx=10, pady=10)
+                  tk.Button(top, text="Configurações / Graphic Packs", command=self.open_core_settings, **btn_style).pack(side="right", padx=5, pady=10)
+
+                  self.title_lbl = tk.Label(self.root, text="Selecione um jogo", fg="white", bg="#0e141b", font=("Sans", 16, "bold"))
+                  self.title_lbl.pack(pady=(20, 10))
+
+                  self.grid_frame = tk.Frame(self.root, bg="#0e141b")
+                  self.grid_frame.pack(expand=True, fill="both", padx=30)
+
+                  bottom = tk.Frame(self.root, bg="#171d25", height=35)
+                  bottom.pack(fill="x", side="bottom")
+                  tk.Label(bottom, text="[Setas] Navegar   [Enter] Jogar   [G] Graphic Packs & Controles", fg="#8f98a0", bg="#171d25", font=("Sans", 9)).pack(pady=7)
+
+              def pick_folder(self):
+                  folder = filedialog.askdirectory(initialdir=GAMES_DIR)
+                  if folder:
+                      global GAMES_DIR
+                      GAMES_DIR = folder
+                      self.scan_games()
+
+              def open_core_settings(self):
+                  subprocess.Popen([CORE_BIN], cwd=USER_DIR)
+
+              def find_game_art(self, game_path):
+                  folder = os.path.dirname(game_path)
+                  for pattern in ["**/meta/bootTvTex.tga", "**/meta/iconTex.tga", "*.png", "*.jpg"]:
+                      matches = glob.glob(os.path.join(folder, pattern), recursive=True)
+                      if matches:
+                          try:
+                              img = Image.open(matches[0]).resize((220, 130))
+                              return ImageTk.PhotoImage(img)
+                          except Exception:
+                              pass
+                  img = Image.new("RGB", (220, 130), color="#1b2838")
+                  return ImageTk.PhotoImage(img)
+
+              def scan_games(self):
+                  for w in self.grid_frame.winfo_children():
+                      w.destroy()
+                  self.games.clear()
+                  self.cards.clear()
+
+                  exts = ("*.wux", "*.wud", "*.wua", "*.rpx")
+                  for ext in exts:
+                      for path in glob.glob(os.path.join(GAMES_DIR, "**", ext), recursive=True):
+                          name = os.path.basename(path)
+                          art = self.find_game_art(path)
+                          self.games.append({"name": name, "path": path, "art": art})
+
+                  if not self.games:
+                      self.title_lbl.config(text="Coloque jogos em ~/liixU/games ou clique em 'Pasta de Jogos'")
+                      return
+
+                  for idx, game in enumerate(self.games[:8]):
+                      card = tk.Frame(self.grid_frame, bg="#1b2838", bd=3, relief="flat")
+                      card.grid(row=idx // 4, column=idx % 4, padx=12, pady=12)
+                      lbl_img = tk.Label(card, image=game["art"], bg="#1b2838")
+                      lbl_img.pack()
+                      lbl_txt = tk.Label(card, text=game["name"][:22], fg="white", bg="#1b2838", font=("Sans", 10, "bold"), pady=6)
+                      lbl_txt.pack()
+                      lbl_img.bind("<Button-1>", lambda e, i=idx: self.select_and_launch(i))
+                      self.cards.append(card)
+
+                  self.update_selection(0)
+
+              def update_selection(self, new_idx):
+                  if not self.games:
+                      return
+                  self.selected = new_idx % len(self.cards)
+                  for i, card in enumerate(self.cards):
+                      card.config(bg="#66c0f4" if i == self.selected else "#1b2838")
+                  self.title_lbl.config(text=self.games[self.selected]["name"])
+
+              def select_and_launch(self, idx):
+                  self.update_selection(idx)
+                  self.launch_selected()
+
+              def launch_selected(self):
+                  if not self.games:
+                      return
+                  game_path = self.games[self.selected]["path"]
+                  subprocess.Popen([CORE_BIN, "-g", game_path], cwd=USER_DIR)
+
+              def bind_keys(self):
+                  self.root.bind("<Right>", lambda e: self.update_selection(self.selected + 1))
+                  self.root.bind("<Left>", lambda e: self.update_selection(self.selected - 1))
+                  self.root.bind("<Return>", lambda e: self.launch_selected())
+                  self.root.bind("<g>", lambda e: self.open_core_settings())
+
+          if __name__ == "__main__":
+              root = tk.Tk()
+              app = LiixUBigPicture(root)
+              root.mainloop()
+          EOF
+
+          cat << 'EOF' > AppDir/usr/bin/liixU
+          #!/usr/bin/env bash
+          DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+          python3 "$DIR/liixU.py"
+          EOF
+          chmod +x AppDir/usr/bin/liixU AppDir/usr/bin/liixu-core AppDir/usr/bin/liixU.py
+
+          cat << 'EOF' > AppDir/liixU.desktop
+          [Desktop Entry]
+          Name=liixU
+          Exec=liixU
+          Icon=liixU
+          Type=Application
+          Categories=Game;Emulator;
+          EOF
+
+      - name: Empacotar em AppImage com linuxdeploy
+        run: |
+          wget -q https://github.com
+          chmod +x linuxdeploy-x86_64.AppImage
+          export ARCH=x86_64
+          export OUTPUT=liixU-x86_64.AppImage
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --executable AppDir/usr/bin/liixu-core \
+            --desktop-file AppDir/liixU.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/liixU.png \
+            --output appimage
+
+      - name: Salvar AppImage como Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: liixU-linux
-          path: release_liixU/
+          name: liixU-AppImage
+          path: liixU-x86_64.AppImage
