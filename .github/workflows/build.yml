@@ -1,0 +1,47 @@
+name: Build liixU Linux
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: # Permite rodar manualmente pelo botão no GitHub
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Baixar código-fonte e submódulos
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Instalar dependências de compilação
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang nasm git \
+            libgtk-3-dev libsecret-1-dev libgcrypt20-dev libsystemd-dev \
+            freeglut3-dev libbluetooth-dev wayland-protocols \
+            libvulkan-dev libsdl2-dev libpulse-dev zip
+
+      - name: Configurar CMake
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -G Ninja
+
+      - name: Compilar liixU
+        run: cmake --build build -j$(nproc)
+
+      - name: Empacotar binário como liixU
+        run: |
+          mkdir -p release_liixU
+          cp -r bin/* release_liixU/
+          mv release_liixU/Cemu_release release_liixU/liixU
+
+      - name: Salvar executável como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liixU-linux
+          path: release_liixU/
