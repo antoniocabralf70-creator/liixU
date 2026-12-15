@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=PurpleU
+GenericName=Wii U Emulator Front-end
+GenericName[pt_BR]=Interface para emulador de Wii U
+Comment=Purple front-end for the Cemu Wii U emulator
+Comment[pt_BR]=Interface roxa para o emulador de Wii U Cemu
+Exec=purpleu
+Icon=purpleu
+Terminal=false
+Categories=Game;Emulator;
+Keywords=Nintendo;WiiU;Cemu;
+StartupWMClass=purpleu
