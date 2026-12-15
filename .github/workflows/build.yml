@@ -14,11 +14,13 @@ jobs:
     steps:
       - name: Dependências
         run: |
-          dnf install -y git gcc-c++ clang cmake ninja-build nasm perl-core autoconf automake libtool \
-            curl zip unzip tar kernel-headers cubeb-devel freeglut-devel gtk3-devel libgcrypt-devel \
-            libusb1-devel systemd-devel wayland-protocols-devel zlib-devel zlib-static \
-            libXrender-devel qt6-qtbase-devel mesa-libGL-devel mesa-libGLU-devel \
-            qt6-qtwayland qt6-qtsvg glib2-devel librsvg2 \
+          dnf install -y git gcc-c++ clang llvm cmake ninja-build nasm perl-core \
+            autoconf autoconf-archive automake libtool pkgconf-pkg-config \
+            curl zip unzip tar kernel-headers cubeb-devel freeglut-devel gtk3-devel \
+            libgcrypt-devel libusb1-devel systemd-devel wayland-devel wayland-protocols-devel \
+            zlib-devel zlib-static libXrender-devel mesa-libGL-devel mesa-libGLU-devel \
+            bluez-libs-devel glm-devel libsecret-devel pulseaudio-libs-devel \
+            qt6-qtbase-devel qt6-qtwayland qt6-qtsvg glib2-devel librsvg2 \
             file patchelf binutils desktop-file-utils findutils which
 
       - uses: actions/checkout@v4
