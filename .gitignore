@@ -1,0 +1,4 @@
+build*/
+artifacts/
+appimage-work/
+cemu-src/
