@@ -23,7 +23,10 @@ jobs:
 
       - name: Compilar interface PurpleU
         run: |
-          cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release
+          UI_DIR=$(dirname "$(find . -name CMakeLists.txt -not -path './cemu-src/*' -not -path './build*' | head -n1)")
+          echo "Projeto da interface em: $UI_DIR"
+          test -f "$UI_DIR/CMakeLists.txt" || { echo "CMakeLists.txt não encontrado no repositório"; ls -R; exit 1; }
+          cmake -S "$UI_DIR" -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-ui
 
       - name: Baixar núcleo do Cemu
